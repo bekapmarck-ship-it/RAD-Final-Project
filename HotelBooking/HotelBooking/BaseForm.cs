@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using System.ComponentModel;
 
 namespace HotelBooking
 {
@@ -16,6 +17,9 @@ namespace HotelBooking
         private string _hotelName = "The Hotel";
 
         // can come from Settings / db later
+
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string HotelName
         {
             get => _hotelName;
