@@ -1,23 +1,38 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using HotelBooking.Models;
+using HotelBooking.Services;
 
 namespace HotelBooking
 {
-    // search-first screen: find a room bar on top, filters on the left, room list on the right
-    // room rows are placeholders for now, swap them for real data later
+    // search-first screen: find a room bar on top, filters on the left, real room list on the right
     public class WelcomeForm : BaseForm
     {
+        private readonly BookingService _service = new BookingService();
+
         private readonly DateTimePicker _checkIn = new DateTimePicker();
         private readonly DateTimePicker _checkOut = new DateTimePicker();
         private readonly NumericUpDown _guests = new NumericUpDown();
+        private readonly Button _searchButton = new Button();
         private readonly Label _resultsLabel = new Label();
         private readonly FlowLayoutPanel _roomList = new FlowLayoutPanel();
 
+        private readonly TextBox _maxPrice = new TextBox();
+        private readonly ComboBox _roomType = new ComboBox();
+
+        // what the last search used and found (the filters work on this list)
+        private List<Room> _results = new List<Room>();
+        private DateTime _searchIn;
+        private DateTime _searchOut;
+        private int _searchGuests;
+        private bool _hasSearched;
+
         public WelcomeForm()
         {
-            Text = "Find a room - The Hotel Reservations";
-
             var title = new Label
             {
                 Text = "Find a room",
@@ -33,7 +48,7 @@ namespace HotelBooking
 
             _resultsLabel.Dock = DockStyle.Top;
             _resultsLabel.Height = 36;
-            _resultsLabel.Text = "[N] rooms available for your dates";
+            _resultsLabel.Text = "Pick your dates and click CHECK AVAILABILITY.";
             _resultsLabel.ForeColor = Theme.Primary;
             _resultsLabel.TextAlign = ContentAlignment.MiddleLeft;
 
@@ -54,12 +69,6 @@ namespace HotelBooking
             ContentPanel.Controls.Add(body);
             ContentPanel.Controls.Add(BuildSearchBar());
             ContentPanel.Controls.Add(title);
-
-            // placeholder rooms
-            _roomList.Controls.Add(BuildRoomRow("[ROOM TYPE]", "[Beds / size / sleeps]", "[PRICE] / night"));
-            _roomList.Controls.Add(BuildRoomRow("[ROOM TYPE]", "[Beds / size / sleeps]", "[PRICE] / night"));
-            _roomList.Controls.Add(BuildRoomRow("[ROOM TYPE]", "[Beds / size / sleeps]", "[PRICE] / night"));
-            ResizeRows();
         }
 
         // search bar: check-in, check-out, guests, button
@@ -67,8 +76,7 @@ namespace HotelBooking
         {
             var bar = new Panel
             {
-                Dock = DockStyle.Top,
-                Height = 104,
+                Dock = DockStyle.Fill,
                 BackColor = Theme.Surface,
                 Padding = new Padding(20, 12, 20, 16)
             };
@@ -89,6 +97,13 @@ namespace HotelBooking
             _guests.Maximum = 10;
             _guests.Value = 2;
 
+            // keep check-out after check-in
+            _checkIn.ValueChanged += (s, e) =>
+            {
+                if (_checkOut.Value.Date <= _checkIn.Value.Date)
+                    _checkOut.Value = _checkIn.Value.Date.AddDays(1);
+            };
+
             foreach (Control c in new Control[] { _checkIn, _checkOut, _guests })
             {
                 c.Anchor = AnchorStyles.Left | AnchorStyles.Right;
@@ -96,9 +111,11 @@ namespace HotelBooking
                 c.Font = Theme.Body(11f);
             }
 
-            var search = new Button { Text = "CHECK AVAILABILITY", Anchor = AnchorStyles.Left | AnchorStyles.Right, Height = 40 };
-            Theme.StyleButton(search);
-            search.Click += SearchButton_Click;
+            _searchButton.Text = "CHECK AVAILABILITY";
+            _searchButton.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            _searchButton.Height = 40;
+            Theme.StyleButton(_searchButton);
+            _searchButton.Click += SearchButton_Click;
 
             table.Controls.Add(Theme.FieldLabel("Check-in"), 0, 0);
             table.Controls.Add(Theme.FieldLabel("Check-out"), 1, 0);
@@ -106,14 +123,15 @@ namespace HotelBooking
             table.Controls.Add(_checkIn, 0, 1);
             table.Controls.Add(_checkOut, 1, 1);
             table.Controls.Add(_guests, 2, 1);
-            table.Controls.Add(search, 3, 1);
+            table.Controls.Add(_searchButton, 3, 1);
 
             bar.Controls.Add(table);
             border.Controls.Add(bar);
+            AcceptButton = _searchButton;
             return border;
         }
 
-        // filters panel on the left (not wired up yet)
+        // filters panel on the left: work on the rooms from the last search
         private Panel BuildFilters()
         {
             var panel = new Panel
@@ -128,15 +146,19 @@ namespace HotelBooking
             var heading = Theme.FieldLabel("Filters");
             heading.Width = 196;
 
-            var maxPrice = new TextBox { Width = 196, BorderStyle = BorderStyle.FixedSingle };
-            var roomType = new ComboBox { Width = 196, DropDownStyle = ComboBoxStyle.DropDownList };
-            roomType.Items.AddRange(new object[] { "Any", "[ROOM TYPE]" });
-            roomType.SelectedIndex = 0;
-            var beds = new NumericUpDown { Width = 196, Minimum = 1, Maximum = 6, Value = 1 };
+            _maxPrice.Width = 196;
+            _maxPrice.BorderStyle = BorderStyle.FixedSingle;
+            _maxPrice.TextChanged += (s, e) => RenderRooms();
+
+            _roomType.Width = 196;
+            _roomType.DropDownStyle = ComboBoxStyle.DropDownList;
+            _roomType.Items.Add("Any");
+            _roomType.SelectedIndex = 0;
+            _roomType.SelectedIndexChanged += (s, e) => RenderRooms();
 
             flow.Controls.Add(heading);
 
-            foreach (var item in new (string, Control)[] { ("Max price", maxPrice), ("Room type", roomType), ("Beds", beds) })
+            foreach (var item in new (string, Control)[] { ("Max price per night", _maxPrice), ("Room type", _roomType) })
             {
                 var l = Theme.FieldLabel(item.Item1);
                 l.Width = 196;
@@ -149,8 +171,107 @@ namespace HotelBooking
             return panel;
         }
 
+        // ---------------- searching ----------------
+
+        private async void SearchButton_Click(object? sender, EventArgs e)
+        {
+            await RunSearchAsync();
+        }
+
+        private async Task RunSearchAsync()
+        {
+            DateTime checkIn = _checkIn.Value.Date;
+            DateTime checkOut = _checkOut.Value.Date;
+            int guests = (int)_guests.Value;
+
+            string? problem = BookingService.ValidateSearch(checkIn, checkOut, guests);
+            if (problem != null)
+            {
+                MessageBox.Show(problem, HotelName);
+                return;
+            }
+
+            _searchButton.Enabled = false;
+            _resultsLabel.Text = "Loading...";
+
+            try
+            {
+                // run the database query off the screen thread so the window does not freeze
+                List<Room> rooms = await Task.Run(() => _service.SearchRooms(checkIn, checkOut, guests));
+
+                _results = rooms;
+                _searchIn = checkIn;
+                _searchOut = checkOut;
+                _searchGuests = guests;
+                _hasSearched = true;
+
+                UpdateRoomTypeFilter();
+                RenderRooms();
+            }
+            catch (BookingException ex)
+            {
+                _resultsLabel.Text = ex.Message;
+            }
+            catch (Exception ex)
+            {
+                _resultsLabel.Text = "Could not load rooms: " + ex.Message;
+            }
+            finally
+            {
+                _searchButton.Enabled = true;
+            }
+        }
+
+        // room type list = types found in the last search
+        private void UpdateRoomTypeFilter()
+        {
+            string selected = _roomType.SelectedItem?.ToString() ?? "Any";
+            _roomType.Items.Clear();
+            _roomType.Items.Add("Any");
+            foreach (string type in _results.Select(r => r.RoomType).Distinct().OrderBy(t => t))
+                _roomType.Items.Add(type);
+            int index = _roomType.Items.IndexOf(selected);
+            _roomType.SelectedIndex = index >= 0 ? index : 0;
+        }
+
+        // shows the rooms from the last search, after the filters
+        private void RenderRooms()
+        {
+            if (!_hasSearched) return;
+
+            IEnumerable<Room> rooms = _results;
+
+            if (decimal.TryParse(_maxPrice.Text, out decimal max) && max > 0)
+                rooms = rooms.Where(r => r.PricePerNight <= max);
+
+            string type = _roomType.SelectedItem?.ToString() ?? "Any";
+            if (type != "Any")
+                rooms = rooms.Where(r => r.RoomType == type);
+
+            List<Room> shown = rooms.ToList();
+
+            _roomList.SuspendLayout();
+            _roomList.Controls.Clear();
+            foreach (Room room in shown)
+                _roomList.Controls.Add(BuildRoomRow(room));
+            ResizeRows();
+            _roomList.ResumeLayout();
+
+            int nights = (_searchOut - _searchIn).Days;
+            if (shown.Count == 0)
+            {
+                _resultsLabel.Text = "No rooms available for those dates.";
+            }
+            else
+            {
+                _resultsLabel.Text = shown.Count + (shown.Count == 1 ? " room" : " rooms") + " available for "
+                    + nights + (nights == 1 ? " night" : " nights")
+                    + " (" + _searchIn.ToString("MMM d") + " to " + _searchOut.ToString("MMM d") + ")";
+            }
+        }
+
         // one room row: photo placeholder, details, price + reserve button
-        private Panel BuildRoomRow(string type, string info, string price)
+        private Panel BuildRoomRow(Room room)
         {
             var row = new Panel { Height = 130, BackColor = Theme.Surface, Margin = new Padding(0, 0, 0, 16) };
 
@@ -158,9 +279,9 @@ namespace HotelBooking
             {
                 Dock = DockStyle.Left,
                 Width = 200,
-                Text = "ROOM PHOTO",
+                Text = "ROOM " + room.RoomNumber,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Font = Theme.Body(9f),
+                Font = Theme.Body(12f),
                 ForeColor = Theme.Primary,
                 BackColor = Theme.Background,
                 BorderStyle = BorderStyle.FixedSingle
@@ -171,20 +292,26 @@ namespace HotelBooking
             {
                 Dock = DockStyle.Top,
                 Height = 36,
-                Text = price,
+                Text = room.PricePerNight.ToString("C2") + " / night",
                 TextAlign = ContentAlignment.MiddleRight,
                 Font = Theme.Body(11f),
                 ForeColor = Theme.Primary
             };
             var reserve = new Button { Text = "RESERVE", Dock = DockStyle.Bottom, Height = 44 };
             Theme.StyleButton(reserve);
-            reserve.Click += (s, e) => MessageBox.Show("Reservation form coming in the next milestone.", HotelName);
+            reserve.Click += async (s, e) => await ReserveAsync(room);
             actions.Controls.Add(reserve);
             actions.Controls.Add(priceLabel);
 
             var details = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20, 22, 0, 0) };
-            var name = new Label { Dock = DockStyle.Top, Height = 40, Text = type, Font = Theme.Heading(20f), ForeColor = Theme.Primary };
-            var desc = new Label { Dock = DockStyle.Top, Height = 30, Text = info, ForeColor = Theme.Primary };
+            var name = new Label { Dock = DockStyle.Top, Height = 40, Text = room.RoomType, Font = Theme.Heading(20f), ForeColor = Theme.Primary };
+            var desc = new Label
+            {
+                Dock = DockStyle.Top,
+                Height = 56,
+                Text = "Room " + room.RoomNumber + "  |  Sleeps " + room.Capacity + "\n" + room.Amenities,
+                ForeColor = Theme.Primary
+            };
             details.Controls.Add(desc);
             details.Controls.Add(name);
 
@@ -195,25 +322,21 @@ namespace HotelBooking
             return row;
         }
 
+        private async Task ReserveAsync(Room room)
+        {
+            using (var details = new BookingDetailsForm(room, _searchIn, _searchOut, _searchGuests))
+            {
+                if (details.ShowDialog(this) == DialogResult.OK)
+                    await RunSearchAsync();   // the booked room disappears from the list
+            }
+        }
+
         // keep rows as wide as the list (minus the scrollbar)
         private void ResizeRows()
         {
             int w = _roomList.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 4;
             if (w < 300) return;
             foreach (Control c in _roomList.Controls) c.Width = w;
-        }
-
-        private void SearchButton_Click(object sender, EventArgs e)
-        {
-            if (_checkOut.Value.Date <= _checkIn.Value.Date)
-            {
-                MessageBox.Show("Check-out must be after check-in.", HotelName);
-                return;
-            }
-            // TODO: query real availability, for now just updates the label
-            int nights = (_checkOut.Value.Date - _checkIn.Value.Date).Days;
-            _resultsLabel.Text = "3 rooms available for " + nights + (nights == 1 ? " night" : " nights")
-                + " (" + _checkIn.Value.ToString("MMM d") + " to " + _checkOut.Value.ToString("MMM d") + ")";
         }
     }
 }
