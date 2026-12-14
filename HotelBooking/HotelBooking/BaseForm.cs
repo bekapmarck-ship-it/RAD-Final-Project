@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using System.ComponentModel;
+using HotelBooking.Data;
 
 namespace HotelBooking
 {
@@ -23,13 +24,17 @@ namespace HotelBooking
         public string HotelName
         {
             get => _hotelName;
-            set { _hotelName = value; HotelNameLabel.Text = value.ToUpper(); }
+            set
+            {
+                _hotelName = string.IsNullOrWhiteSpace(value) ? "The Hotel" : value.Trim();
+                HotelNameLabel.Text = _hotelName.ToUpperInvariant();
+                Text = _hotelName;
+            }
         }
 
         public BaseForm()
         {
             // form
-            Text = "The Hotel Reservations";
             BackColor = Theme.Background;
             ForeColor = Theme.Primary;
             Font = Theme.Body();
@@ -73,6 +78,22 @@ namespace HotelBooking
             Controls.Add(ContentPanel);
             Controls.Add(line);
             Controls.Add(HeaderPanel);
+        }
+
+        protected override async void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            if (DesignMode) return;
+
+            try
+            {
+                var settings = await Task.Run(() => new SettingsRepository().Get());
+                HotelName = settings.HotelName;
+            }
+            catch
+            {
+                // if the database is not available, keep the default name
+            }
         }
 
         private void LoadLogo()
