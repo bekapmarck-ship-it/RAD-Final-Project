@@ -73,27 +73,70 @@ namespace HotelBooking
         }
 
         // title on the left, small "Admin login" link on the right
+
         private Panel BuildTitleRow(Label title)
         {
             title.Dock = DockStyle.Fill;
 
-            var adminLink = new LinkLabel
+            var linksPanel = new FlowLayoutPanel
             {
-                Text = "Admin login",
                 Dock = DockStyle.Right,
-                Width = 140,
-                TextAlign = ContentAlignment.MiddleRight,
+                Width = 260,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                BackColor = Color.Transparent
+            };
+
+            var bookingsLink = new LinkLabel
+            {
+                Text = "My Bookings",
+                Width = 120,
+                Height = 60,
+                TextAlign = ContentAlignment.MiddleCenter,
                 LinkColor = Theme.Primary,
                 ActiveLinkColor = Theme.Accent,
                 Font = Theme.Body(10f)
             };
+
+            bookingsLink.Click += BookingsLink_Click;
+
+            var adminLink = new LinkLabel
+            {
+                Text = "Admin login",
+                Width = 120,
+                Height = 60,
+                TextAlign = ContentAlignment.MiddleCenter,
+                LinkColor = Theme.Primary,
+                ActiveLinkColor = Theme.Accent,
+                Font = Theme.Body(10f)
+            };
+
             adminLink.Click += AdminLink_Click;
 
-            var row = new Panel { Dock = DockStyle.Top, Height = 60 };
-            row.Controls.Add(title);       // fill first
-            row.Controls.Add(adminLink);   // then the right side
+            linksPanel.Controls.Add(bookingsLink);
+            linksPanel.Controls.Add(adminLink);
+
+            var row = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 60
+            };
+
+            row.Controls.Add(title);
+            row.Controls.Add(linksPanel);
+
             return row;
         }
+
+
+        private void BookingsLink_Click(object? sender, EventArgs e)
+        {
+            using (var bookings = new MyBookingsForm())
+            {
+                bookings.ShowDialog(this);
+            }
+        }
+
 
         private void AdminLink_Click(object? sender, EventArgs e)
         {
@@ -193,6 +236,9 @@ namespace HotelBooking
             _roomType.Width = 196;
             _roomType.DropDownStyle = ComboBoxStyle.DropDownList;
             _roomType.Items.Add("Any");
+            _roomType.Items.Add("Standard");
+            _roomType.Items.Add("Deluxe");
+            _roomType.Items.Add("Suite");
             _roomType.SelectedIndex = 0;
             _roomType.SelectedIndexChanged += (s, e) => RenderRooms();
 
@@ -265,13 +311,12 @@ namespace HotelBooking
         // room type list = types found in the last search
         private void UpdateRoomTypeFilter()
         {
-            string selected = _roomType.SelectedItem?.ToString() ?? "Any";
-            _roomType.Items.Clear();
-            _roomType.Items.Add("Any");
+            // keep the fixed types, and add any new type found in the results
             foreach (string type in _results.Select(r => r.RoomType).Distinct().OrderBy(t => t))
-                _roomType.Items.Add(type);
-            int index = _roomType.Items.IndexOf(selected);
-            _roomType.SelectedIndex = index >= 0 ? index : 0;
+            {
+                if (!_roomType.Items.Contains(type))
+                    _roomType.Items.Add(type);
+            }
         }
 
         // shows the rooms from the last search, after the filters
