@@ -129,12 +129,14 @@ namespace HotelBooking
         }
 
 
-        private void BookingsLink_Click(object? sender, EventArgs e)
+        private async void BookingsLink_Click(object? sender, EventArgs e)
         {
             using (var bookings = new MyBookingsForm())
             {
                 bookings.ShowDialog(this);
             }
+            // a cancelled booking frees its room, so refresh the results
+            if (_hasSearched) await RunSearchAsync();
         }
 
 

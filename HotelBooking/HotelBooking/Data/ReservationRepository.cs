@@ -159,5 +159,99 @@ namespace HotelBooking.Data
             command.Parameters.AddWithValue("@confirmedStatus", "Confirmed");
             return command.ExecuteNonQuery() > 0;
         }
+
+        // all bookings for one email, newest stay first (My Bookings screen)
+        public List<BookingSummary> GetByEmail(string email)
+        {
+            var bookings = new List<BookingSummary>();
+            using var connection = DatabaseHelper.GetConnection();
+            connection.Open();
+            string query = @"
+                SELECT
+                    res.reservation_id,
+                    r.room_number,
+                    r.room_type,
+                    res.check_in,
+                    res.check_out,
+                    res.guests,
+                    res.total_price,
+                    res.status
+                FROM reservations res
+                JOIN customers c ON c.customer_id = res.customer_id
+                JOIN rooms r     ON r.room_id     = res.room_id
+                WHERE LOWER(TRIM(c.email)) = LOWER(TRIM(@email))
+                ORDER BY res.check_in DESC";
+            using var command = new MySqlCommand(query, connection);
+            command.Parameters.AddWithValue("@email", email);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                bookings.Add(new BookingSummary
+                {
+                    ReservationId = reader.GetInt32("reservation_id"),
+                    RoomNumber = reader.GetString("room_number"),
+                    RoomType = reader.GetString("room_type"),
+                    CheckIn = reader.GetDateTime("check_in"),
+                    CheckOut = reader.GetDateTime("check_out"),
+                    Guests = reader.GetInt32("guests"),
+                    TotalPrice = reader.GetDecimal("total_price"),
+                    Status = reader.GetString("status")
+                });
+            }
+            return bookings;
+        }
+
+        // one reservation, or null if the id does not exist
+        public Reservation? GetById(int reservationId)
+        {
+            using var connection = DatabaseHelper.GetConnection();
+            connection.Open();
+            string query = @"
+                SELECT reservation_id, customer_id, room_id, check_in, check_out, guests,
+                       subtotal, tax_rate, tax_amount, total_price, status, created_at
+                FROM reservations
+                WHERE reservation_id = @id";
+            using var command = new MySqlCommand(query, connection);
+            command.Parameters.AddWithValue("@id", reservationId);
+            using var reader = command.ExecuteReader();
+            if (!reader.Read()) return null;
+            return new Reservation
+            {
+                ReservationId = reader.GetInt32("reservation_id"),
+                CustomerId = reader.GetInt32("customer_id"),
+                RoomId = reader.GetInt32("room_id"),
+                CheckIn = reader.GetDateTime("check_in"),
+                CheckOut = reader.GetDateTime("check_out"),
+                Guests = reader.GetInt32("guests"),
+                Subtotal = reader.GetDecimal("subtotal"),
+                TaxRate = reader.GetDecimal("tax_rate"),
+                TaxAmount = reader.GetDecimal("tax_amount"),
+                TotalPrice = reader.GetDecimal("total_price"),
+                Status = reader.GetString("status"),
+                CreatedAt = reader.GetDateTime("created_at")
+            };
+        }
+
+        // customer cancel: sets a booking to Cancelled, but only if it belongs to this email,
+        // is still Confirmed and has not started. the rules are in the WHERE so they hold
+        // even if the booking changed since it was read. returns false if nothing was changed.
+        public bool CancelForCustomer(int reservationId, string email, DateTime today)
+        {
+            using var connection = DatabaseHelper.GetConnection();
+            connection.Open();
+            string query = @"
+                UPDATE reservations r
+                JOIN customers c ON c.customer_id = r.customer_id
+                SET r.status = 'Cancelled'
+                WHERE r.reservation_id = @id
+                  AND LOWER(TRIM(c.email)) = LOWER(TRIM(@email))
+                  AND r.status = 'Confirmed'
+                  AND r.check_in > @today";
+            using var command = new MySqlCommand(query, connection);
+            command.Parameters.AddWithValue("@id", reservationId);
+            command.Parameters.AddWithValue("@email", email);
+            command.Parameters.AddWithValue("@today", today.Date);
+            return command.ExecuteNonQuery() == 1;
+        }
     }
 }

@@ -49,14 +49,18 @@ namespace HotelBooking
             Row(table, "Tax (" + (booking.TaxRate * 100m).ToString("0.##") + "%)", booking.TaxAmount.ToString("C2"), false);
             Row(table, "Total", booking.TotalPrice.ToString("C2"), true);
 
-            var home = new Button { Text = "BACK TO HOME", Size = new Size(220, 46), Dock = DockStyle.Bottom };
+            // the button sits in its own bottom strip so it keeps its 220px width
+            // (docking the button itself would stretch it across the whole card)
+            var home = new Button { Text = "BACK TO HOME", Size = new Size(220, 46) };
             Theme.StyleButton(home);
             home.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
+            var buttonBar = new Panel { Dock = DockStyle.Bottom, Height = 46 };
+            buttonBar.Controls.Add(home);
 
             // fill first, then top pieces, then bottom button
             card.Controls.Add(table);
             card.Controls.Add(number);
-            card.Controls.Add(home);
+            card.Controls.Add(buttonBar);
 
             ContentPanel.Controls.Add(card);
             ContentPanel.Controls.Add(title);

@@ -1,206 +1,259 @@
-﻿
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
-using HotelBooking.Data;
+using HotelBooking.Models;
+using HotelBooking.Services;
 
 namespace HotelBooking
 {
+    // customer types their email, sees their bookings, and can cancel a future one
     public class MyBookingsForm : BaseForm
     {
-        private readonly MyBookingsRepository _repository =
-            new MyBookingsRepository();
+        private readonly BookingService _service = new BookingService();
 
         private readonly TextBox _email = new TextBox();
-        private readonly DataGridView _bookings = new DataGridView();
-        private readonly Button _searchButton = new Button();
-        private readonly Button _cancelButton = new Button();
+        private readonly Button _find = new Button();
+        private readonly DataGridView _grid = new DataGridView();
         private readonly Label _message = new Label();
+        private readonly Button _cancel = new Button();
+        private readonly Button _back = new Button();
+
+        // the email the grid is showing (used to reload after a cancel)
+        private string _shownEmail = "";
 
         public MyBookingsForm()
         {
-            Text = "My Bookings";
-            BuildInterface();
-        }
+            StartPosition = FormStartPosition.CenterParent;
 
-        private void BuildInterface()
-        {
             var title = new Label
             {
-                Text = "My Bookings",
+                Text = "My bookings",
                 Dock = DockStyle.Top,
-                Height = 55,
-                Font = Theme.Heading(26f),
-                ForeColor = Theme.Primary
+                Height = 60,
+                Font = Theme.Heading(28f),
+                ForeColor = Theme.Primary,
+                TextAlign = ContentAlignment.MiddleLeft
             };
 
-            var instructions = new Label
-            {
-                Text = "Enter the email address used when making your reservation.",
-                Dock = DockStyle.Top,
-                Height = 35,
-                ForeColor = Theme.Primary
-            };
+            var gridArea = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 20, 0, 0) };
+            BuildGrid();
+            gridArea.Controls.Add(_grid);
 
-            _email.Width = 350;
-            _email.Font = Theme.Body(11f);
+            // fill first, then bottom, then top pieces
+            ContentPanel.Controls.Add(gridArea);
+            ContentPanel.Controls.Add(BuildBottomBar());
+            ContentPanel.Controls.Add(BuildEmailBar());
+            ContentPanel.Controls.Add(title);
+        }
 
-            _searchButton.Text = "FIND BOOKINGS";
-            _searchButton.Size = new Size(160, 40);
-            Theme.StyleButton(_searchButton);
-            _searchButton.Click += SearchButton_Click;
-
-            var searchPanel = new FlowLayoutPanel
+        private Control BuildEmailBar()
+        {
+            var bar = new FlowLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 65,
+                Height = 76,
+                BackColor = Theme.Surface,
+                Padding = new Padding(20, 10, 20, 10),
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = false
             };
 
-            searchPanel.Controls.Add(_email);
-            searchPanel.Controls.Add(_searchButton);
+            var label = Theme.FieldLabel("Email used for the booking");
+            label.Width = 220;
+            label.Height = 40;
+            label.TextAlign = ContentAlignment.MiddleLeft;
 
-            _bookings.Dock = DockStyle.Fill;
-            _bookings.ReadOnly = true;
-            _bookings.AllowUserToAddRows = false;
-            _bookings.AllowUserToDeleteRows = false;
-            _bookings.AutoSizeColumnsMode =
-                DataGridViewAutoSizeColumnsMode.Fill;
-            _bookings.SelectionMode =
-                DataGridViewSelectionMode.FullRowSelect;
-            _bookings.MultiSelect = false;
-            _bookings.RowHeadersVisible = false;
-            _bookings.BackgroundColor = Theme.Surface;
-            _bookings.BorderStyle = BorderStyle.None;
+            _email.Width = 360;
+            _email.Font = Theme.Body(11f);
+            _email.BorderStyle = BorderStyle.FixedSingle;
+            _email.Margin = new Padding(3, 10, 16, 3);
 
-            _cancelButton.Text = "CANCEL SELECTED BOOKING";
-            _cancelButton.Size = new Size(240, 44);
-            Theme.StyleButton(_cancelButton);
-            _cancelButton.Click += CancelButton_Click;
+            _find.Text = "FIND BOOKINGS";
+            _find.Size = new Size(180, 40);
+            Theme.StyleButton(_find);
+            _find.Click += async (s, e) => await FindAsync(_email.Text);
+
+            bar.Controls.Add(label);
+            bar.Controls.Add(_email);
+            bar.Controls.Add(_find);
+            AcceptButton = _find;
+            return bar;
+        }
+
+        private void BuildGrid()
+        {
+            _grid.Dock = DockStyle.Fill;
+            _grid.ReadOnly = true;
+            _grid.AllowUserToAddRows = false;
+            _grid.AllowUserToDeleteRows = false;
+            _grid.AllowUserToResizeRows = false;
+            _grid.MultiSelect = false;
+            _grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            _grid.RowHeadersVisible = false;
+            _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            _grid.BackgroundColor = Theme.Surface;
+            _grid.BorderStyle = BorderStyle.None;
+            _grid.Font = Theme.Body(10.5f);
+            _grid.RowTemplate.Height = 34;
+
+            // header in the app colors
+            _grid.EnableHeadersVisualStyles = false;
+            _grid.ColumnHeadersHeight = 38;
+            _grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            _grid.ColumnHeadersDefaultCellStyle.BackColor = Theme.Primary;
+            _grid.ColumnHeadersDefaultCellStyle.ForeColor = Theme.TextLight;
+            _grid.ColumnHeadersDefaultCellStyle.Font = new Font(Theme.BodyFont, 10f, FontStyle.Bold);
+            _grid.DefaultCellStyle.ForeColor = Theme.Primary;
+            _grid.DefaultCellStyle.SelectionBackColor = Theme.Accent;
+            _grid.DefaultCellStyle.SelectionForeColor = Theme.Primary;
+
+            _grid.Columns.Add("number", "Reservation #");
+            _grid.Columns.Add("room", "Room");
+            _grid.Columns.Add("checkIn", "Check-in");
+            _grid.Columns.Add("checkOut", "Check-out");
+            _grid.Columns.Add("guests", "Guests");
+            _grid.Columns.Add("total", "Total");
+            _grid.Columns.Add("status", "Status");
+
+            _grid.SelectionChanged += (s, e) => UpdateCancelButton();
+        }
+
+        private Control BuildBottomBar()
+        {
+            var bar = new Panel { Dock = DockStyle.Bottom, Height = 110, Padding = new Padding(0, 12, 0, 0) };
 
             _message.Dock = DockStyle.Top;
-            _message.Height = 45;
+            _message.Height = 40;
             _message.ForeColor = Theme.Primary;
             _message.TextAlign = ContentAlignment.MiddleLeft;
 
-            var bottomPanel = new Panel
-            {
-                Dock = DockStyle.Bottom,
-                Height = 65
-            };
+            _cancel.Text = "CANCEL BOOKING";
+            _cancel.Size = new Size(200, 46);
+            _cancel.Enabled = false;
+            Theme.StyleButton(_cancel);
+            _cancel.Click += Cancel_Click;
 
-            bottomPanel.Controls.Add(_cancelButton);
+            _back.Text = "BACK TO HOME";
+            _back.Size = new Size(200, 46);
+            Theme.StyleButton(_back);
+            _back.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
 
-            ContentPanel.Controls.Add(_bookings);
-            ContentPanel.Controls.Add(bottomPanel);
-            ContentPanel.Controls.Add(_message);
-            ContentPanel.Controls.Add(searchPanel);
-            ContentPanel.Controls.Add(instructions);
-            ContentPanel.Controls.Add(title);
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 50, FlowDirection = FlowDirection.LeftToRight };
+            _cancel.Margin = new Padding(0, 0, 12, 0);
+            buttons.Controls.Add(_cancel);
+            buttons.Controls.Add(_back);
+
+            // top pieces: last added sits on top
+            bar.Controls.Add(buttons);
+            bar.Controls.Add(_message);
+            return bar;
         }
 
-        private void SearchButton_Click(object? sender, EventArgs e)
+        private async Task FindAsync(string email, string? messageAfter = null)
         {
-            SearchBookings();
-        }
-
-        private void SearchBookings()
-        {
-            string email = _email.Text.Trim();
-
-            if (string.IsNullOrWhiteSpace(email))
-            {
-                MessageBox.Show(
-                    "Please enter your booking email address.",
-                    HotelName);
-
-                return;
-            }
-
+            ShowMessage("Loading...", false);
+            _find.Enabled = false;
+            _cancel.Enabled = false;
             try
             {
-                _bookings.DataSource =
-                    _repository.GetByEmail(email);
+                List<BookingSummary> bookings = await Task.Run(() => _service.GetBookingsByEmail(email));
+                _shownEmail = email.Trim();
+                FillGrid(bookings);
 
-                _message.Text = _bookings.Rows.Count == 0
-                    ? "No bookings were found for this email."
-                    : _bookings.Rows.Count + " booking(s) found.";
-
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(
-                    "Could not retrieve bookings: " + ex.Message,
-                    HotelName);
-            }
-        }
-
-        private void CancelButton_Click(object? sender, EventArgs e)
-        {
-            if (_bookings.CurrentRow == null ||
-                _bookings.CurrentRow.IsNewRow)
-            {
-                MessageBox.Show(
-                    "Please select a reservation first.",
-                    HotelName);
-
-                return;
-            }
-
-            int reservationId = Convert.ToInt32(
-                _bookings.CurrentRow.Cells["Reservation ID"].Value);
-
-            string status = Convert.ToString(
-                _bookings.CurrentRow.Cells["Status"].Value) ?? "";
-
-            if (status != "Confirmed")
-            {
-                MessageBox.Show(
-                    "Only confirmed reservations can be cancelled.",
-                    HotelName);
-
-                return;
-            }
-
-            var answer = MessageBox.Show(
-                "Are you sure you want to cancel this reservation?",
-                HotelName,
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question);
-
-            if (answer != DialogResult.Yes)
-                return;
-
-            try
-            {
-                bool cancelled =
-                    _repository.CancelCustomerReservation(
-                        reservationId,
-                        _email.Text.Trim());
-
-                if (cancelled)
-                {
-                    MessageBox.Show(
-                        "Your reservation has been cancelled.",
-                        HotelName);
-
-                    SearchBookings();
-                }
+                if (messageAfter != null)
+                    ShowMessage(messageAfter, false);
+                else if (bookings.Count == 0)
+                    ShowMessage("No bookings found for that email.", false);
                 else
-                {
-                    MessageBox.Show(
-                        "This reservation cannot be cancelled. " +
-                        "It may already have been cancelled or its check-in date has arrived.",
-                        HotelName);
-                }
+                    ShowMessage(bookings.Count + (bookings.Count == 1 ? " booking found." : " bookings found.")
+                        + " Select an upcoming booking to cancel it.", false);
+            }
+            catch (BookingException ex)
+            {
+                ShowMessage(ex.Message, true);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    "Cancellation failed: " + ex.Message,
-                    HotelName);
+                ShowMessage("Could not load bookings: " + ex.Message, true);
             }
+            finally
+            {
+                _find.Enabled = true;
+                UpdateCancelButton();
+            }
+        }
+
+        private void FillGrid(List<BookingSummary> bookings)
+        {
+            _grid.Rows.Clear();
+            foreach (BookingSummary b in bookings)
+            {
+                int i = _grid.Rows.Add(
+                    BookingService.FormatReservationNumber(b.ReservationId),
+                    b.RoomType + " (Room " + b.RoomNumber + ")",
+                    b.CheckIn.ToString("MMM d, yyyy"),
+                    b.CheckOut.ToString("MMM d, yyyy"),
+                    b.Guests,
+                    b.TotalPrice.ToString("C2"),
+                    b.Status);
+                _grid.Rows[i].Tag = b;
+                if (b.Status == "Cancelled")
+                    _grid.Rows[i].DefaultCellStyle.ForeColor = Color.Gray;
+            }
+        }
+
+        private BookingSummary? SelectedBooking()
+        {
+            if (_grid.SelectedRows.Count == 0) return null;
+            return _grid.SelectedRows[0].Tag as BookingSummary;
+        }
+
+        private void UpdateCancelButton()
+        {
+            BookingSummary? b = SelectedBooking();
+            _cancel.Enabled = b != null && BookingService.CanCancel(b.Status, b.CheckIn);
+        }
+
+        private async void Cancel_Click(object? sender, EventArgs e)
+        {
+            BookingSummary? b = SelectedBooking();
+            if (b == null) return;
+
+            string number = BookingService.FormatReservationNumber(b.ReservationId);
+            var answer = MessageBox.Show(this,
+                "Cancel booking " + number + "?\n\n"
+                + b.RoomType + " (Room " + b.RoomNumber + ")\n"
+                + b.CheckIn.ToString("MMM d, yyyy") + " to " + b.CheckOut.ToString("MMM d, yyyy") + "\n\n"
+                + "This cannot be undone.",
+                "Cancel booking", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes) return;
+
+            _cancel.Enabled = false;
+            try
+            {
+                int id = b.ReservationId;
+                string email = _shownEmail;
+                await Task.Run(() => _service.Cancel(id, email));
+                await FindAsync(_shownEmail, "Booking " + number + " was cancelled.");
+            }
+            catch (BookingException ex)
+            {
+                ShowMessage(ex.Message, true);
+                UpdateCancelButton();
+            }
+            catch (Exception ex)
+            {
+                ShowMessage("Could not cancel: " + ex.Message, true);
+                UpdateCancelButton();
+            }
+        }
+
+        private void ShowMessage(string text, bool isError)
+        {
+            _message.Text = text;
+            _message.ForeColor = isError ? Color.Firebrick : Theme.Primary;
         }
     }
 }
