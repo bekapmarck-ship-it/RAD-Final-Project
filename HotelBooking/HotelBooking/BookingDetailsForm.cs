@@ -200,31 +200,47 @@ namespace HotelBooking
             _confirm.Enabled = false;
             _confirm.Text = "SAVING...";
 
+            string name = _name.Text, email = _email.Text, phone = _phone.Text;
+            Reservation booking;
             try
             {
-                string name = _name.Text, email = _email.Text, phone = _phone.Text;
-                Reservation booking = await Task.Run(() =>
+                booking = await Task.Run(() =>
                     _service.CreateBooking(name, email, phone, _room, _checkIn, _checkOut, _guests));
-
-                using (var confirmation = new ConfirmationForm(booking, name.Trim(), _room))
-                {
-                    confirmation.ShowDialog(this);
-                }
-                DialogResult = DialogResult.OK;
-                Close();
             }
             catch (BookingException ex)
             {
                 _error.Text = ex.Message;
                 _confirm.Enabled = true;
                 _confirm.Text = "CONFIRM BOOKING";
+                return;
             }
             catch (Exception ex)
             {
                 _error.Text = "Something went wrong: " + ex.Message;
                 _confirm.Enabled = true;
                 _confirm.Text = "CONFIRM BOOKING";
+                return;
             }
+
+            // the booking is saved now. if the confirmation screen fails we must not
+            // turn Confirm back on, or a second click would try to book the room again.
+            try
+            {
+                using (var confirmation = new ConfirmationForm(booking, name.Trim(), _room))
+                {
+                    confirmation.ShowDialog(this);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this,
+                    "Your booking was saved. Reservation number: " +
+                    BookingService.FormatReservationNumber(booking.ReservationId) +
+                    "\n\n(The confirmation screen could not open: " + ex.Message + ")",
+                    "Booking confirmed", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            DialogResult = DialogResult.OK;
+            Close();
         }
     }
 }

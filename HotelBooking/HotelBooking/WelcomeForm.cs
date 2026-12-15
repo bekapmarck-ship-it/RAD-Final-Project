@@ -72,10 +72,14 @@ namespace HotelBooking
             ContentPanel.Controls.Add(BuildTitleRow(title));
         }
 
-        // title on the left, small "Admin login" link on the right
+        // title on the left, My Bookings button and a small "Admin login" link on the right
         private Panel BuildTitleRow(Label title)
         {
             title.Dock = DockStyle.Fill;
+
+            var myBookings = new Button { Text = "MY BOOKINGS", Dock = DockStyle.Right, Width = 180 };
+            Theme.StyleButton(myBookings);
+            myBookings.Click += async (s, e) => await OpenMyBookingsAsync();
 
             var adminLink = new LinkLabel
             {
@@ -89,9 +93,10 @@ namespace HotelBooking
             };
             adminLink.Click += AdminLink_Click;
 
-            var row = new Panel { Dock = DockStyle.Top, Height = 60 };
+            var row = new Panel { Dock = DockStyle.Top, Height = 60, Padding = new Padding(0, 10, 0, 10) };
             row.Controls.Add(title);       // fill first
-            row.Controls.Add(adminLink);   // then the right side
+            row.Controls.Add(myBookings);  // then the right side (button)
+            row.Controls.Add(adminLink);   // admin link at the far right
             return row;
         }
 
@@ -109,6 +114,16 @@ namespace HotelBooking
 
             // the admin may have changed the hotel name
             try { HotelName = new SettingsRepository().Get().HotelName; } catch { }
+        }
+
+        private async Task OpenMyBookingsAsync()
+        {
+            using (var form = new MyBookingsForm())
+            {
+                form.ShowDialog(this);
+            }
+            // a cancelled booking frees its room, so refresh the results
+            if (_hasSearched) await RunSearchAsync();
         }
 
         // search bar: check-in, check-out, guests, button
