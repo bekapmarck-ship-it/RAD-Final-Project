@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using HotelBooking.Data;
 using HotelBooking.Models;
 using HotelBooking.Services;
 
@@ -68,7 +69,46 @@ namespace HotelBooking
             // order: fill first, then the top pieces
             ContentPanel.Controls.Add(body);
             ContentPanel.Controls.Add(BuildSearchBar());
-            ContentPanel.Controls.Add(title);
+            ContentPanel.Controls.Add(BuildTitleRow(title));
+        }
+
+        // title on the left, small "Admin login" link on the right
+        private Panel BuildTitleRow(Label title)
+        {
+            title.Dock = DockStyle.Fill;
+
+            var adminLink = new LinkLabel
+            {
+                Text = "Admin login",
+                Dock = DockStyle.Right,
+                Width = 140,
+                TextAlign = ContentAlignment.MiddleRight,
+                LinkColor = Theme.Primary,
+                ActiveLinkColor = Theme.Accent,
+                Font = Theme.Body(10f)
+            };
+            adminLink.Click += AdminLink_Click;
+
+            var row = new Panel { Dock = DockStyle.Top, Height = 60 };
+            row.Controls.Add(title);       // fill first
+            row.Controls.Add(adminLink);   // then the right side
+            return row;
+        }
+
+        private void AdminLink_Click(object? sender, EventArgs e)
+        {
+            using (var login = new AdminLoginForm())
+            {
+                if (login.ShowDialog(this) != DialogResult.OK) return;
+            }
+
+            using (var dashboard = new AdminDashboardForm())
+            {
+                dashboard.ShowDialog(this);
+            }
+
+            // the admin may have changed the hotel name
+            try { HotelName = new SettingsRepository().Get().HotelName; } catch { }
         }
 
         // search bar: check-in, check-out, guests, button
