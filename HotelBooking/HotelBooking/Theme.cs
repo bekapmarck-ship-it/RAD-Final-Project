@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -23,12 +23,9 @@ namespace HotelBooking
         // logo cream: text on the green header
         public static readonly Color TextLight = ColorTranslator.FromHtml("#E2E2DC");
 
-        // only for error messages (not part of the 5 theme colors)
         public static readonly Color Error = ColorTranslator.FromHtml("#9B2C2C");
 
         // finds Assets\<file> next to the exe, or walks up the folders to the project's Assets folder
-        // so images still load even if "Copy if newer" wasn't set. returns "" if not found
-        public static string AssetPath(string file)
         // so images still load even if "Copy if newer" wasn't set. returns null if not found
         public static string? AssetPath(string file)
         {
@@ -47,7 +44,6 @@ namespace HotelBooking
                     dir.TrimEnd(Path.DirectorySeparatorChar)
                 ) ?? string.Empty;
             }
-            return "";
 
             return null;
         }
@@ -72,7 +68,8 @@ namespace HotelBooking
             b.MouseLeave += (s, e) => b.ForeColor = Background;
         }
 
-        // outlined button (green border, cream fill) for Back / Cancel
+
+        // secondary button: light cream background with a green border
         public static void StyleSecondaryButton(Button b)
         {
             b.FlatStyle = FlatStyle.Flat;
@@ -82,9 +79,10 @@ namespace HotelBooking
             b.ForeColor = Primary;
             b.Font = new Font(BodyFont, 10f, FontStyle.Bold);
             b.Cursor = Cursors.Hand;
-            b.FlatAppearance.MouseOverBackColor = Background;
-            b.FlatAppearance.MouseDownBackColor = Background;
+            b.FlatAppearance.MouseOverBackColor = Accent;
+            b.FlatAppearance.MouseDownBackColor = Accent;
         }
+
 
         // small uppercase label used above inputs
         public static Label FieldLabel(string text)

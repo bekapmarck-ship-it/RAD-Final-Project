@@ -10,7 +10,7 @@ namespace HotelBooking.Data
         public DataTable GetAll(string status, DateTime? from, DateTime? to)
         {
             string sql = @"
-                SELECT r.reservation_id AS `ID`,
+                SELECT CONCAT('R', LPAD(r.reservation_id, 5, '0')) AS `ID`,
                        c.full_name      AS `Guest`,
                        c.email          AS `Email`,
                        rm.room_number   AS `Room`,
