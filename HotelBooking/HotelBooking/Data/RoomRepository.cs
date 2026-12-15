@@ -1,7 +1,6 @@
 ﻿
 using MySql.Data.MySqlClient;
 using HotelBooking.Models;
-
 namespace HotelBooking.Data
 {
     public class RoomRepository
@@ -12,11 +11,8 @@ namespace HotelBooking.Data
             int guests)
         {
             var rooms = new List<Room>();
-
             using var connection = DatabaseHelper.GetConnection();
-
             connection.Open();
-
             string query = @"
                 SELECT
                     r.room_id,
@@ -54,7 +50,6 @@ namespace HotelBooking.Data
             command.Parameters.AddWithValue(
                 "@checkOut", checkOut.Date);
             using var reader = command.ExecuteReader();
-
             while (reader.Read())
             {
                 var room = new Room
