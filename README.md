@@ -39,10 +39,11 @@ Not included by design: payment processing and email sending.
 
 ### 2. Set up the database
 1. Open MySQL Workbench (or the `mysql` command line) and run `SQL/schema_v2.sql` to create the `hotel_booking` database and tables.
-2. Run the sample data script `SQL/starter_data.sql` (and later the large data script) to load about 100 rooms, 500 customers, and 1000 reservations.
+2. Run `SQL/starter_data.sql` to add a small starter dataset (10 rooms, 20 customers, 30 reservations) and a demo admin account.
+3. For performance and integration testing, create a separate test copy of the database, select that test schema as the default schema in MySQL Workbench, and run `SQL/large_sample_data.sql`. The script intentionally has no `USE` statement; it replaces room, customer, and reservation rows in whichever schema you select, producing 100 rooms, 500 customers, and 1,000 reservations. Never run it against the team database.
 
 ### 3. Configure the connection
-Copy `App.config.example` to `App.config` (same folder) and set your own MySQL details:
+Copy `HotelBooking/HotelBooking/App.config.example` to `HotelBooking/HotelBooking/App.config` (beside `HotelBooking.csproj`) and set your own MySQL details:
 
 ```
 Server=localhost; Database=hotel_booking; User ID=[your user]; Password=[your password];
@@ -51,13 +52,15 @@ Server=localhost; Database=hotel_booking; User ID=[your user]; Password=[your pa
 Do not commit your real password. See "Team workflow" below.
 
 ### 4. Run
-1. Open `HotelBooking.sln` in Visual Studio.
+1. Open `HotelBooking/HotelBooking.slnx` in Visual Studio 2022.
 2. Restore NuGet packages (this happens automatically on build).
 3. Press **F5** to start.
 
 ### Admin login
-- Username: `[admin]`
-- Password: `[password for the demo account]`
+- Username: `admin`
+- Password: `HotelDemo2026!`
+
+Change the demo password before using this database outside a classroom demonstration.
 
 ## Project structure
 
@@ -67,7 +70,7 @@ Do not commit your real password. See "Team workflow" below.
 /Data        Database access (MySQL)
 /Services    Booking and pricing logic
 /Assets      Logo and icon images
-/SQL         schema_v2.sql and sample data
+/SQL         schema_v2.sql, starter_data.sql, and large_sample_data.sql
 /Docs        Proposal, milestones, UML, test checklist
 ```
 
