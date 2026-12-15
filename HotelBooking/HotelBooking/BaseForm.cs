@@ -1,7 +1,8 @@
 using System;
-using System.Drawing;
-using System.Windows.Forms;
 using System.ComponentModel;
+using System.Drawing;
+using System.Threading.Tasks;
+using System.Windows.Forms;
 
 namespace HotelBooking
 {
@@ -16,8 +17,8 @@ namespace HotelBooking
 
         private string _hotelName = "The Hotel";
 
-        // can come from Settings / db later
-
+        // set from the database when the form opens (see OnLoad)
+        // attributes tell the designer to ignore this property (fixes WFO1000)
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string HotelName
@@ -75,12 +76,25 @@ namespace HotelBooking
             Controls.Add(HeaderPanel);
         }
 
+        // asks for the hotel name in the background. if it fails, header keeps "The Hotel"
+        protected override async void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            if (DesignMode) return;
+            try
+            {
+                string name = await Task.Run(() => ScreenData.GetHotelName());
+                if (!IsDisposed && !string.IsNullOrWhiteSpace(name)) HotelName = name;
+            }
+            catch { } // keep the default name
+        }
+
         private void LoadLogo()
         {
             try
             {
                 string p = Theme.AssetPath("logo_icon.png");
-                if (p != null) LogoBox.Image = Image.FromFile(p);
+                if (!string.IsNullOrEmpty(p)) LogoBox.Image = Image.FromFile(p);
             }
             catch { } // app still runs without the logo
         }
@@ -90,7 +104,7 @@ namespace HotelBooking
             try
             {
                 string p = Theme.AssetPath("app_icon.ico");
-                if (p != null) Icon = new Icon(p);
+                if (!string.IsNullOrEmpty(p)) Icon = new Icon(p);
             }
             catch { }
         }
