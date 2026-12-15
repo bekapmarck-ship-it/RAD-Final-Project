@@ -1,10 +1,6 @@
-using HotelBooking.Data;
-using System.Windows.Forms;
-
 using System;
 using System.Windows.Forms;
 using HotelBooking.Data;
-
 namespace HotelBooking
 {
     internal static class Program
