@@ -234,7 +234,8 @@ namespace HotelBooking
             try
             {
                 int id = b.ReservationId;
-                await Task.Run(() => _service.Cancel(id));
+                string email = _shownEmail;
+                await Task.Run(() => _service.Cancel(id, email));
                 await FindAsync(_shownEmail, "Booking " + number + " was cancelled.");
             }
             catch (BookingException ex)

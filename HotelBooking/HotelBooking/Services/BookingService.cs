@@ -43,7 +43,8 @@ namespace HotelBooking.Services
             return _reservations.GetByEmail(email);
         }
 
-        public void Cancel(int reservationId)
+        // customer cancel: the booking must belong to this email
+        public void Cancel(int reservationId, string email)
         {
             Reservation? booking = _reservations.GetById(reservationId);
             if (booking == null)
@@ -54,8 +55,9 @@ namespace HotelBooking.Services
                 throw new BookingException("Only future bookings can be cancelled. This stay starts on "
                     + booking.CheckIn.ToString("MMM d, yyyy") + ".");
 
-            // the UPDATE checks the same rule again, in case the booking changed just now
-            if (!_reservations.Cancel(reservationId, DateTime.Today))
+            // the UPDATE checks the rules again (and that the email matches),
+            // in case the booking changed just now
+            if (!_reservations.CancelForCustomer(reservationId, email ?? "", DateTime.Today))
                 throw new BookingException("This booking could not be cancelled. Please search again.");
         }
 
