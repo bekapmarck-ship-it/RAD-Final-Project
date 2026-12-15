@@ -230,6 +230,7 @@ namespace HotelBooking
             heading.Width = 196;
 
             _maxPrice.Width = 196;
+            _maxPrice.PlaceholderText = "e.g. 150";
             _maxPrice.BorderStyle = BorderStyle.FixedSingle;
             _maxPrice.TextChanged += (s, e) => RenderRooms();
 
@@ -326,7 +327,8 @@ namespace HotelBooking
 
             IEnumerable<Room> rooms = _results;
 
-            if (decimal.TryParse(_maxPrice.Text, out decimal max) && max > 0)
+            string priceText = _maxPrice.Text.Replace("$", "").Trim();
+            if (decimal.TryParse(priceText, out decimal max) && max > 0)
                 rooms = rooms.Where(r => r.PricePerNight <= max);
 
             string type = _roomType.SelectedItem?.ToString() ?? "Any";
@@ -345,7 +347,9 @@ namespace HotelBooking
             int nights = (_searchOut - _searchIn).Days;
             if (shown.Count == 0)
             {
-                _resultsLabel.Text = "No rooms available for those dates.";
+                _resultsLabel.Text = _results.Count > 0
+                    ? "No rooms match your filters. Try a higher price or a different room type."
+                    : "No rooms available for those dates.";
             }
             else
             {

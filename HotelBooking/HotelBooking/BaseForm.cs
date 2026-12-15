@@ -100,20 +100,33 @@ namespace HotelBooking
         {
             try
             {
-                string p = Theme.AssetPath("logo_icon.png");
-                if (p != null) LogoBox.Image = Image.FromFile(p);
+                string? p = Theme.AssetPath("logo_icon.png");
+
+                if (p != null)
+                {
+                    LogoBox.Image = Image.FromFile(p);
+                }
             }
-            catch { } // app still runs without the logo
+            catch
+            {
+                // App still runs without the logo.
+            }
         }
 
         private void LoadIcon()
         {
             try
             {
-                string p = Theme.AssetPath("app_icon.ico");
-                if (p != null) Icon = new Icon(p);
+                string? p = Theme.AssetPath("app_icon.ico");
+
+                if (p != null)
+                {
+                    Icon = new Icon(p);
+                }
             }
-            catch { }
+            catch
+            {
+            }
         }
     }
 }
