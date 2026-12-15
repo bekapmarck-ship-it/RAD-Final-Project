@@ -1,5 +1,7 @@
 using System;
+using System.ComponentModel;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.ComponentModel;
 using HotelBooking.Data;
@@ -17,8 +19,8 @@ namespace HotelBooking
 
         private string _hotelName = "The Hotel";
 
-        // can come from Settings / db later
-
+        // set from the database when the form opens (see OnLoad)
+        // attributes tell the designer to ignore this property (fixes WFO1000)
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string HotelName
@@ -80,6 +82,7 @@ namespace HotelBooking
             Controls.Add(HeaderPanel);
         }
 
+        // asks for the hotel name in the background. if it fails, header keeps "The Hotel"
         protected override async void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
@@ -100,6 +103,8 @@ namespace HotelBooking
         {
             try
             {
+                string p = Theme.AssetPath("logo_icon.png");
+                if (!string.IsNullOrEmpty(p)) LogoBox.Image = Image.FromFile(p);
                 string? p = Theme.AssetPath("logo_icon.png");
 
                 if (p != null)
@@ -117,6 +122,8 @@ namespace HotelBooking
         {
             try
             {
+                string p = Theme.AssetPath("app_icon.ico");
+                if (!string.IsNullOrEmpty(p)) Icon = new Icon(p);
                 string? p = Theme.AssetPath("app_icon.ico");
 
                 if (p != null)
