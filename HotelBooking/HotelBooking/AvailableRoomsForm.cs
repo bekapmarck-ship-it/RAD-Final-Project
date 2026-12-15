@@ -140,24 +140,37 @@ namespace HotelBooking
             _grid.Columns.Add(col);
         }
 
+
         private void SelectRoom()
         {
-            var room = _grid.CurrentRow?.Tag as RoomListItem;
-            if (room == null)
+            var roomItem = _grid.CurrentRow?.Tag as RoomListItem;
+
+            if (roomItem?.Room == null)
             {
                 MessageBox.Show("Pick a room first.", HotelName);
                 return;
             }
 
-            // TODO (after Kevin's BookingDetailsForm is merged): replace the message box with
-            //   Hide();
-            //   using (var details = new BookingDetailsForm(room.RoomId, _checkIn, _checkOut, _guests))
-            //       details.ShowDialog(this);
-            //   Show();
-            // (match the constructor to whatever Kevin's form takes)
-            MessageBox.Show("Room " + room.RoomNumber + " selected for " + _checkIn.ToString("MMM d") + " to "
-                + _checkOut.ToString("MMM d") + ", " + _guests + (_guests == 1 ? " guest" : " guests")
-                + ".\n\nThe booking details screen comes from Kevin's part.", HotelName);
+            Hide();
+
+            using (var details = new BookingDetailsForm(
+                roomItem.Room,
+                _checkIn,
+                _checkOut,
+                _guests))
+            {
+                details.ShowDialog(this);
+
+                if (details.DialogResult == DialogResult.OK)
+                {
+                    DialogResult = DialogResult.OK;
+                    Close();
+                    return;
+                }
+            }
+
+            Show();
         }
+
     }
 }

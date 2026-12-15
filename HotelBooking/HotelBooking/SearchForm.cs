@@ -144,6 +144,19 @@ namespace HotelBooking
             DateTime checkOut = _checkOut.Value.Date;
             int guests = (int)_guests.Value;
 
+            // Validate before searching the database.
+            string? validationError = HotelBooking.Services.BookingService.ValidateSearch(
+                checkIn,
+                checkOut,
+                guests
+            );
+
+            if (validationError != null)
+            {
+                ShowMessage(validationError, true);
+                return;
+            }
+
             ShowMessage("Loading...", false);
             SetBusy(true);
             try
@@ -155,10 +168,20 @@ namespace HotelBooking
                 SetBusy(false);
 
                 Hide();
-                using (var results = new AvailableRoomsForm(rooms, checkIn, checkOut, guests))
+
+                using (var results = new AvailableRoomsForm(
+                    rooms, checkIn, checkOut, guests))
                 {
                     results.ShowDialog(this);
+
+                    if (results.DialogResult == DialogResult.OK)
+                    {
+                        DialogResult = DialogResult.OK;
+                        Close();
+                        return;
+                    }
                 }
+
                 Show();
             }
             catch (Exception ex)
