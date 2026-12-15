@@ -1,6 +1,10 @@
 using HotelBooking.Data;
 using System.Windows.Forms;
 
+using System;
+using System.Windows.Forms;
+using HotelBooking.Data;
+
 namespace HotelBooking
 {
     internal static class Program
@@ -12,22 +16,28 @@ namespace HotelBooking
 
             try
             {
-                // Fail early with a clear message if the local MySQL configuration is missing
-                // or the database cannot be reached. No success popup is shown during normal use.
                 using (var connection = DatabaseHelper.GetConnection())
                 {
                     connection.Open();
                 }
+
+                MessageBox.Show(
+                    "Database connection successful!",
+                    "Connection Test",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information
+                );
 
                 Application.Run(new WelcomeForm());
             }
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    "The application could not connect to the hotel database.\n\n" + ex.Message,
-                    "Database Connection Error",
+                    "Database connection failed:\n" + ex.Message,
+                    "Connection Error",
                     MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+                    MessageBoxIcon.Error
+                );
             }
         }
     }
