@@ -27,6 +27,39 @@ namespace HotelBooking.Services
         private readonly RoomRepository _rooms = new RoomRepository();
         private readonly SettingsRepository _settings = new SettingsRepository();
         private readonly CustomerRepository _customers = new CustomerRepository();
+        private readonly ReservationRepository _reservations = new ReservationRepository();
+
+        // only a confirmed booking whose check-in is after today can be cancelled
+        public static bool CanCancel(string status, DateTime checkIn)
+        {
+            return status == "Confirmed" && checkIn.Date > DateTime.Today;
+        }
+
+        public List<BookingSummary> GetBookingsByEmail(string email)
+        {
+            email = (email ?? "").Trim();
+            if (email.Length == 0 || !MailAddress.TryCreate(email, out _))
+                throw new BookingException("Please enter a valid email address.");
+            return _reservations.GetByEmail(email);
+        }
+
+        // customer cancel: the booking must belong to this email
+        public void Cancel(int reservationId, string email)
+        {
+            Reservation? booking = _reservations.GetById(reservationId);
+            if (booking == null)
+                throw new BookingException("That booking was not found.");
+            if (booking.Status != "Confirmed")
+                throw new BookingException("This booking is already cancelled.");
+            if (booking.CheckIn.Date <= DateTime.Today)
+                throw new BookingException("Only future bookings can be cancelled. This stay starts on "
+                    + booking.CheckIn.ToString("MMM d, yyyy") + ".");
+
+            // the UPDATE checks the rules again (and that the email matches),
+            // in case the booking changed just now
+            if (!_reservations.CancelForCustomer(reservationId, email ?? "", DateTime.Today))
+                throw new BookingException("This booking could not be cancelled. Please search again.");
+        }
 
         // returns null when everything is OK, otherwise the message to show
         public static string? ValidateSearch(DateTime checkIn, DateTime checkOut, int guests)

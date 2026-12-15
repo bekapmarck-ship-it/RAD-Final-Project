@@ -1,14 +1,12 @@
-
 using System;
 using System.Windows.Forms;
 using HotelBooking.Data;
-
 namespace HotelBooking
 {
     internal static class Program
     {
         [STAThread]
-        static void Main()
+        private static void Main()
         {
             ApplicationConfiguration.Initialize();
 

@@ -14,6 +14,8 @@ namespace HotelBooking
         private readonly RoomAdminRepository _roomRepo = new RoomAdminRepository();
         private readonly ReservationAdminRepository _reservationRepo = new ReservationAdminRepository();
         private readonly SettingsAdminRepository _settingsRepo = new SettingsAdminRepository();
+        private readonly DashboardStatsRepository _statsRepo =
+    new DashboardStatsRepository();
 
         // rooms tab
         private readonly DataGridView _roomGrid = new DataGridView();
@@ -28,6 +30,13 @@ namespace HotelBooking
         private readonly TextBox _hotelNameBox = new TextBox();
         private readonly TextBox _taxBox = new TextBox();
         private readonly Label _settingsMessage = new Label();
+
+        // Dashboard statistics
+        private readonly Label _totalRoomsValue = new Label();
+        private readonly Label _totalReservationsValue = new Label();
+        private readonly Label _confirmedValue = new Label();
+        private readonly Label _cancelledValue = new Label();
+        private readonly Label _revenueValue = new Label();
 
         public AdminDashboardForm()
         {
@@ -50,6 +59,7 @@ namespace HotelBooking
             titleRow.Controls.Add(logout);
 
             var tabs = new TabControl { Dock = DockStyle.Fill, Font = Theme.Body(11f) };
+            tabs.TabPages.Add(BuildOverviewTab());
             tabs.TabPages.Add(BuildRoomsTab());
             tabs.TabPages.Add(BuildReservationsTab());
             tabs.TabPages.Add(BuildSettingsTab());
@@ -60,6 +70,7 @@ namespace HotelBooking
 
             Shown += (s, e) =>
             {
+                LoadDashboardStats();
                 LoadRooms();
                 LoadReservations();
                 LoadSettings();
@@ -112,6 +123,118 @@ namespace HotelBooking
         }
 
         // ================= ROOMS =================
+
+
+
+        private TabPage BuildOverviewTab()
+        {
+            var page = new TabPage("Overview")
+            {
+                BackColor = Color.FromArgb(245, 247, 250),
+                Padding = new Padding(10)
+            };
+
+            var description = new Label
+            {
+                Text = "Hotel Performance Overview",
+                Font = new Font("Segoe UI", 17, FontStyle.Bold),
+                ForeColor = Color.FromArgb(35, 45, 60),
+                Dock = DockStyle.Top,
+                Height = 55,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(15, 0, 0, 0)
+            };
+
+            var cards = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(15),
+                AutoScroll = true,
+                WrapContents = true,
+                BackColor = Color.FromArgb(245, 247, 250)
+            };
+
+            cards.Controls.Add(CreateStatCard("TOTAL ROOMS", _totalRoomsValue));
+            cards.Controls.Add(CreateStatCard("TOTAL RESERVATIONS", _totalReservationsValue));
+            cards.Controls.Add(CreateStatCard("CONFIRMED RESERVATIONS", _confirmedValue));
+            cards.Controls.Add(CreateStatCard("CANCELLED RESERVATIONS", _cancelledValue));
+            cards.Controls.Add(CreateStatCard("CONFIRMED BOOKING VALUE", _revenueValue));
+
+            page.Controls.Add(cards);
+            page.Controls.Add(description);
+
+            return page;
+        }
+
+        private Panel CreateStatCard(string heading, Label valueLabel)
+        {
+            var card = new Panel
+            {
+                Width = 310,
+                Height = 155,
+                BackColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle,
+                Padding = new Padding(18),
+                Margin = new Padding(12)
+            };
+
+            var headingLabel = new Label
+            {
+                Text = heading,
+                Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                ForeColor = Color.FromArgb(65, 75, 90),
+                Dock = DockStyle.Top,
+                Height = 48,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+
+            valueLabel.Text = "Loading...";
+            valueLabel.Font = new Font("Segoe UI", 25, FontStyle.Bold);
+            valueLabel.ForeColor = Color.FromArgb(31, 95, 168);
+            valueLabel.Dock = DockStyle.Fill;
+            valueLabel.TextAlign = ContentAlignment.MiddleLeft;
+
+            card.Controls.Add(valueLabel);
+            card.Controls.Add(headingLabel);
+
+            return card;
+        }
+
+
+        private void LoadDashboardStats()
+        {
+            try
+            {
+                DataTable data = _statsRepo.GetSummary();
+
+                if (data.Rows.Count == 0)
+                {
+                    return;
+                }
+
+                DataRow row = data.Rows[0];
+
+                _totalRoomsValue.Text =
+                    Convert.ToString(row["TotalRooms"]);
+
+                _totalReservationsValue.Text =
+                    Convert.ToString(row["TotalReservations"]);
+
+                _confirmedValue.Text =
+                    Convert.ToString(row["ConfirmedReservations"]);
+
+                _cancelledValue.Text =
+                    Convert.ToString(row["CancelledReservations"]);
+
+                _revenueValue.Text =
+                    Convert.ToDecimal(row["ConfirmedRevenue"]).ToString("C2");
+            }
+            catch (Exception ex)
+            {
+                ShowError("Could not load dashboard statistics: " + ex.Message);
+            }
+        }
+
 
         private TabPage BuildRoomsTab()
         {

@@ -29,18 +29,28 @@ namespace HotelBooking
         // finds Assets\<file> next to the exe, or walks up the folders to the project's Assets folder
         // so images still load even if "Copy if newer" wasn't set. returns "" if not found
         public static string AssetPath(string file)
+        // so images still load even if "Copy if newer" wasn't set. returns null if not found
+        public static string? AssetPath(string file)
         {
             string dir = AppDomain.CurrentDomain.BaseDirectory;
+
             for (int i = 0; i < 6 && !string.IsNullOrEmpty(dir); i++)
             {
                 string p = Path.Combine(dir, "Assets", file);
-                if (File.Exists(p)) return p;
-                dir = Path.GetDirectoryName(dir.TrimEnd(Path.DirectorySeparatorChar));
+
+                if (File.Exists(p))
+                {
+                    return p;
+                }
+
+                dir = Path.GetDirectoryName(
+                    dir.TrimEnd(Path.DirectorySeparatorChar)
+                ) ?? string.Empty;
             }
             return "";
-        }
 
-        // fonts
+            return null;
+        }
         public static readonly string HeadingFont = "Georgia";
         public static readonly string BodyFont = "Segoe UI";
 
