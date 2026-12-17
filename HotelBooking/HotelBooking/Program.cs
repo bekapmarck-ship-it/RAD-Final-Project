@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows.Forms;
 using HotelBooking.Data;
 namespace HotelBooking
@@ -17,7 +17,6 @@ namespace HotelBooking
                     connection.Open();
                 }
 
-                
                 Application.Run(new WelcomeForm());
             }
             catch (Exception ex)
