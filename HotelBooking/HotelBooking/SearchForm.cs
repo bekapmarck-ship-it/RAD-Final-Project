@@ -19,7 +19,7 @@ namespace HotelBooking
 
         public SearchForm()
         {
-            Text = "Search rooms - The Hotel Reservations";
+          
             ContentPanel.AutoScroll = true;
 
             // card with a thin gold border, centered at the top of the page

@@ -27,7 +27,6 @@ namespace HotelBooking
 
             rooms ??= new List<RoomListItem>();
 
-            Text = "Available rooms - The Hotel Reservations";
 
             var title = new Label
             {

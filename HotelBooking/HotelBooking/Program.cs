@@ -17,13 +17,7 @@ namespace HotelBooking
                     connection.Open();
                 }
 
-                MessageBox.Show(
-                    "Database connection successful!",
-                    "Connection Test",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information
-                );
-
+                
                 Application.Run(new WelcomeForm());
             }
             catch (Exception ex)
