@@ -15,4 +15,11 @@
     <PackageReference Include="System.Configuration.ConfigurationManager" Version="11.0.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\Assets\Rooms\**\*">
+      <Link>Assets\Rooms\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
