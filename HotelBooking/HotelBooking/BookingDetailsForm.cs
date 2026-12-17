@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using HotelBooking.Models;
@@ -121,6 +122,17 @@ namespace HotelBooking
         {
             var card = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Surface, Padding = new Padding(28) };
 
+            var roomPhoto = new PictureBox
+            {
+                Dock = DockStyle.Top,
+                Height = 190,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = Theme.Background,
+                Margin = new Padding(0, 0, 0, 16)
+            };
+
+            roomPhoto.Image = LoadRoomImage(_room.RoomType);
+
             var table = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 2, AutoSize = true };
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
@@ -149,6 +161,7 @@ namespace HotelBooking
 
             card.Controls.Add(table);
             card.Controls.Add(heading);
+            card.Controls.Add(roomPhoto);
             return card;
         }
 
@@ -241,6 +254,34 @@ namespace HotelBooking
             }
             DialogResult = DialogResult.OK;
             Close();
+        }
+
+        private static Image? LoadRoomImage(string? roomType)
+        {
+            string fileName = roomType?.Trim().ToLowerInvariant() switch
+            {
+                "standard" => "standard.jpg",
+                "deluxe" => "deluxe.jpg",
+                "suite" => "suite.jpg",
+                _ => "standard.jpg"
+            };
+
+            string? path = Theme.AssetPath(Path.Combine("Rooms", fileName));
+
+            if (path == null)
+                return null;
+
+            try
+            {
+                using (var source = Image.FromFile(path))
+                {
+                    return new Bitmap(source);
+                }
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 }
