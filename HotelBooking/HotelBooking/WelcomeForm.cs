@@ -10,8 +10,6 @@ namespace HotelBooking
     {
         public WelcomeForm()
         {
-            Text = "Welcome - The Hotel Reservations";
-
             var layout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -70,7 +68,7 @@ namespace HotelBooking
                 ForeColor = Theme.Primary
             };
 
-            // Navigation links
+            // Navigation buttons
             var linksPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -80,34 +78,14 @@ namespace HotelBooking
                 AutoSize = true
             };
 
-            var myBookingsLink = new LinkLabel
-            {
-                Text = "My Bookings",
-                AutoSize = true,
-                Font = Theme.Body(11f),
-                LinkColor = Theme.Primary,
-                ActiveLinkColor = Theme.Accent,
-                VisitedLinkColor = Theme.Primary,
-                Margin = new Padding(20, 12, 35, 5)
-            };
+            var myBookingsButton = CreateNavigationButton("MY BOOKINGS");
+            myBookingsButton.Click += (s, e) => OpenMyBookings();
 
-            myBookingsLink.Click += (s, e) => OpenMyBookings();
+            var adminButton = CreateNavigationButton("ADMIN LOGIN");
+            adminButton.Click += AdminLink_Click;
 
-            var adminLink = new LinkLabel
-            {
-                Text = "Admin Login",
-                AutoSize = true,
-                Font = Theme.Body(11f),
-                LinkColor = Theme.Primary,
-                ActiveLinkColor = Theme.Accent,
-                VisitedLinkColor = Theme.Primary,
-                Margin = new Padding(35, 12, 20, 5)
-            };
-
-            adminLink.Click += AdminLink_Click;
-
-            linksPanel.Controls.Add(myBookingsLink);
-            linksPanel.Controls.Add(adminLink);
+            linksPanel.Controls.Add(myBookingsButton);
+            linksPanel.Controls.Add(adminButton);
 
             // Booking button
             var bookButton = new Button
@@ -134,6 +112,44 @@ namespace HotelBooking
             ContentPanel.Controls.Add(layout);
 
             AcceptButton = bookButton;
+        }
+
+        // Creates a secondary navigation button.
+        private Button CreateNavigationButton(string text)
+        {
+            var button = new Button
+            {
+                Text = text,
+                Size = new Size(210, 48),
+                Margin = new Padding(12, 5, 12, 5),
+                Font = new Font(
+                    Theme.BodyFont,
+                    10f,
+                    FontStyle.Bold
+                ),
+                BackColor = Theme.Surface,
+                ForeColor = Theme.Primary,
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                UseVisualStyleBackColor = false
+            };
+
+            button.FlatAppearance.BorderColor = Theme.Accent;
+            button.FlatAppearance.BorderSize = 1;
+            button.FlatAppearance.MouseOverBackColor = Theme.Primary;
+            button.FlatAppearance.MouseDownBackColor = Theme.Primary;
+
+            button.MouseEnter += (s, e) =>
+            {
+                button.ForeColor = Theme.TextLight;
+            };
+
+            button.MouseLeave += (s, e) =>
+            {
+                button.ForeColor = Theme.Primary;
+            };
+
+            return button;
         }
 
         // Opens the room search screen.

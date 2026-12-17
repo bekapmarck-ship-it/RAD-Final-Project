@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows.Forms;
 using HotelBooking.Data;
 namespace HotelBooking
@@ -17,12 +17,6 @@ namespace HotelBooking
                     connection.Open();
                 }
 
-                MessageBox.Show(
-                    "Database connection successful!",
-                    "Connection Test",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information
-                );
 
                 Application.Run(new WelcomeForm());
             }

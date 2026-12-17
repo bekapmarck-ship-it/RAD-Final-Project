@@ -1,4 +1,4 @@
-
+﻿
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -27,7 +27,7 @@ namespace HotelBooking
 
             rooms ??= new List<RoomListItem>();
 
-            Text = "Available rooms - The Hotel Reservations";
+
 
             var title = new Label
             {
