@@ -10,7 +10,6 @@ namespace HotelBooking
     {
         public WelcomeForm()
         {
-            Text = "Welcome - The Hotel Reservations";
 
             var layout = new TableLayoutPanel
             {
